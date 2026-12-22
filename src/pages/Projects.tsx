@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FolderOpen, Plus, FileText, Clock, Pencil, Trash2, Star, CheckCircle2, PenLine } from 'lucide-react'
+import { BookOpen, FolderOpen, Plus, FileText, Clock, Pencil, Trash2, Star, CheckCircle2, PenLine } from 'lucide-react'
 import { Banner, Confirm, Empty, Spinner, useToast } from '../components/ui'
 import { ProjectModal, statusColor, CoverImg } from '../components/forms'
+import { StoryBook } from '../components/StoryBook'
 import { listDocs, listProjects, deleteProject, createDoc } from '../lib/api'
 import { PROJ_LABEL, TYPE_LABEL, type Doc, type Project } from '../lib/types'
 import { fmtN, fmtDate, cx } from '../lib/utils'
@@ -10,7 +11,7 @@ import { fmtN, fmtDate, cx } from '../lib/utils'
 export default function ProjectsPage() {
   const nav = useNavigate(); const toast = useToast()
   const [projects, setProjects] = useState<Project[] | null>(null); const [docs, setDocs] = useState<Doc[]>([])
-  const [tab, setTab] = useState('all'); const [sel, setSel] = useState(''); const [modal, setModal] = useState<{ p?: Project } | null>(null); const [del, setDel] = useState<Project | null>(null)
+  const [tab, setTab] = useState('all'); const [sel, setSel] = useState(''); const [modal, setModal] = useState<{ p?: Project } | null>(null); const [del, setDel] = useState<Project | null>(null); const [book, setBook] = useState<Project | null>(null)
   const load = () => Promise.all([listProjects(), listDocs()]).then(([p, d]) => { setProjects(p); setDocs(d); setSel(s => s || p[0]?.id || '') }).catch(e => toast(e.message, 'err'))
   useEffect(() => { load() }, []) // eslint-disable-line
   const words = (id: string) => docs.filter(d => d.project_id === id).reduce((a, d) => a + d.word_count, 0)
@@ -55,6 +56,7 @@ export default function ProjectsPage() {
             <dl className="space-y-1.5 text-[13px]">{[['Trạng thái', PROJ_LABEL[cur.status]], ['Số từ', words(cur.id).toLocaleString('vi-VN')], ['Cập nhật', fmtDate(cur.updated_at)], ['Số tác phẩm', String(curDocs.length)]].map(([a, b]) => <div key={a} className="flex justify-between"><dt className="muted">{a}</dt><dd className="font-semibold">{b}</dd></div>)}</dl>
             {curDocs.length > 0 && <ul className="space-y-1 text-[13px]">{curDocs.slice(0, 5).map(d => <li key={d.id}><button className="w-full truncate rounded-lg px-2 py-1 text-left hover:bg-white/10" onClick={() => nav(`/soan-thao/${d.id}`)}>{d.title}</button></li>)}</ul>}
             <button className="btn btn-pri w-full" onClick={() => continueWriting(cur)}>Tiếp Tục Viết <PenLine size={16} /></button>
+            <button className="btn w-full" onClick={() => setBook(cur)}><BookOpen size={16} />Sổ Truyện (nhân vật, địa điểm)</button>
             <div className="grid grid-cols-2 gap-2"><button className="btn btn-sm" onClick={() => setModal({ p: cur })}><Pencil size={14} />Chỉnh Sửa</button><button className="btn btn-sm" onClick={() => nav('/thu-vien')}>Xem Chi Tiết</button></div>
             <button className="btn w-full !border-rose-500/40 text-rose-300" onClick={() => setDel(cur)}><Trash2 size={16} />Xóa Dự Án</button>
           </>) : <p className="muted text-[13px]">Chọn một dự án để xem chi tiết.</p>}
