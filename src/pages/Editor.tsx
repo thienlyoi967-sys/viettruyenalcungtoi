@@ -9,13 +9,14 @@ import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
-import { Bold, Italic, Underline as U, Strikethrough, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, Link2, ImageIcon, Code, Undo2, Redo2, Maximize2, Home, FileText, X, Plus, Pencil, Download, Copy, Save, Target, Moon, Lightbulb, BarChart3, Zap, Send, History, Quote, Sparkles, PenLine } from 'lucide-react'
+import { BookOpen, Bold, Italic, Underline as U, Strikethrough, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, Link2, ImageIcon, Code, Undo2, Redo2, Maximize2, Home, FileText, X, Plus, Pencil, Download, Copy, Save, Target, Moon, Lightbulb, BarChart3, Zap, Send, History, Quote, Sparkles, PenLine } from 'lucide-react'
 import { Banner, Empty, Modal, Spinner, useToast } from '../components/ui'
 import { DocModal, CoverImg } from '../components/forms'
 import { exportPdf } from '../lib/pdf'
-import { getDoc, listDocs, listProjects, saveContent, snapshot, listVersions, recordSession, updateDoc, uploadInlineImage, askAI, log } from '../lib/api'
+import { StoryBook } from '../components/StoryBook'
+import { getDoc, listDocs, listProjects, saveContent, snapshot, listVersions, recordSession, updateDoc, uploadInlineImage, askAI, log, listNotes, loreText } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import type { Doc, Project } from '../lib/types'
+import type { Doc, Project, StoryNote } from '../lib/types'
 import { countWords, download, fmtDur, htmlToText, rel, safeName, cx } from '../lib/utils'
 
 const AI_ACTS = [
@@ -30,6 +31,9 @@ export default function EditorPage() {
   const [state, setState] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved'); const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [focus, setFocus] = useState(settings.focus_default); const [info, setInfo] = useState(false); const [versions, setVersions] = useState<null | Awaited<ReturnType<typeof listVersions>>>(null)
   const [exp, setExp] = useState(false); const [title, setTitle] = useState('')
+  const [notes, setNotes] = useState<StoryNote[]>([]); const [book, setBook] = useState(false); const [useLore, setUseLore] = useState(true)
+  const pid = doc?.project_id || null
+  useEffect(() => { if (pid) listNotes(pid).then(setNotes).catch(() => setNotes([])); else setNotes([]) }, [pid, book])
   const [, tick] = useState(0)
   const dirty = useRef(false); const base = useRef(0); const lastWc = useRef(0); const secs = useRef(0); const docRef = useRef<Doc | null>(null)
 
@@ -120,6 +124,12 @@ export default function EditorPage() {
 
       <div className="grid gap-3 xl:grid-cols-[196px_minmax(0,1fr)_290px]" style={{ minHeight: 'calc(100vh - 230px)' }}>
         <aside className="ed-extra no-print space-y-3 max-xl:grid max-xl:grid-cols-3 max-xl:gap-3 max-xl:space-y-0">
+          <section className="card !p-3"><h3 className="mb-2 flex items-center gap-2 text-[13px] font-bold"><BookOpen size={16} className="text-sky-300" />Sổ truyện</h3>
+            {pid ? <>
+              {notes.length ? <div className="mb-2 flex flex-wrap gap-1.5">{notes.map(n => <button key={n.id} className="chip !px-2 !py-1 !text-[12px]" title={n.kind === 'character' ? 'Chèn tên nhân vật' : 'Chèn tên địa điểm'} onClick={() => editor.chain().focus().insertContent(n.name).run()}>{n.kind === 'character' ? '👤' : '📍'} {n.name}</button>)}</div> : <p className="muted mb-2 text-[12.5px]">Chưa có nhân vật hay địa điểm nào.</p>}
+              <button className="btn btn-sm w-full" onClick={() => setBook(true)}><BookOpen size={14} />Mở sổ truyện</button>
+              <label className="mt-2 flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={useLore} onChange={e => setUseLore(e.target.checked)} />AI đọc sổ truyện khi viết</label>
+            </> : <p className="muted text-[12.5px]">Gắn tác phẩm vào một dự án (nút sửa thông tin) để dùng sổ truyện.</p>}</section>
           <section className="card !p-3"><h3 className="mb-2 flex items-center gap-2 text-[13px] font-bold"><Lightbulb size={16} className="text-amber-300" />Dàn ý bài viết</h3>
             {outline.length ? outline.map((o, i) => <button key={i} className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-white/10" style={{ paddingLeft: 8 + (o.level - 1) * 12 }} onClick={() => { editor.chain().focus().setTextSelection(o.pos + 1).scrollIntoView().run() }}>{o.text || '(trống)'}</button>) : <p className="muted text-[12.5px]">Dùng Tiêu đề 1–3 để tạo dàn ý. Dàn ý hiện ở đây.</p>}</section>
           <section className="card !p-3 text-[13px]"><h3 className="mb-2 flex items-center gap-2 font-bold"><BarChart3 size={16} className="text-sky-300" />Thống kê nhanh</h3>
@@ -140,9 +150,10 @@ export default function EditorPage() {
           <div className="no-print muted flex flex-wrap items-center gap-4 px-2 pt-2 text-[12.5px]"><span>Rich text</span>{settings.word_count && <><span>{words.toLocaleString('vi-VN')} từ</span><span>{Math.max(1, Math.round(words / 200))} phút đọc</span></>}<span className="ml-auto text-emerald-400">Phím tắt: Ctrl + S để lưu ✓</span></div>
         </section>
 
-        <AIPanel editor={editor} doc={doc} onSnapshot={async () => { await save(true); await snapshot({ id: doc.id, content: editor.getHTML(), word_count: words }, 'Trước khi AI chỉnh sửa') }} />
+        <AIPanel editor={editor} doc={doc} lore={useLore && notes.length ? loreText(notes) : ''} onSnapshot={async () => { await save(true); await snapshot({ id: doc.id, content: editor.getHTML(), word_count: words }, 'Trước khi AI chỉnh sửa') }} />
       </div>
 
+      {book && pid && <StoryBook project={{ id: pid, title: projects.find(p => p.id === pid)?.title || 'Dự án' }} onClose={() => setBook(false)} onInsert={n => { editor.chain().focus().insertContent(n).run() }} />}
       {info && <DocModal doc={doc} projects={projects} onClose={() => setInfo(false)} onSaved={d => { setDoc(d); docRef.current = d; setTitle(d.title) }} />}
       {versions && (
         <Modal title="Phiên bản đã lưu" onClose={() => setVersions(null)} wide>
@@ -175,7 +186,7 @@ function Toolbar({ editor, onImage, onLink, onFocus }: { editor: Editor; onImage
   )
 }
 
-function AIPanel({ editor, doc, onSnapshot }: { editor: Editor; doc: Doc; onSnapshot: () => Promise<void> }) {
+function AIPanel({ editor, doc, lore, onSnapshot }: { editor: Editor; doc: Doc; lore: string; onSnapshot: () => Promise<void> }) {
   const { settings, profile } = useAuth(); const toast = useToast()
   const [busy, setBusy] = useState(false); const [res, setRes] = useState<{ text: string; hadSel: boolean; from: number; to: number } | null>(null); const [prompt, setPrompt] = useState('')
   async function run(task: string, needSel = false, extra = '') {
@@ -183,7 +194,7 @@ function AIPanel({ editor, doc, onSnapshot }: { editor: Editor; doc: Doc; onSnap
     if (needSel && !hadSel) return toast('Hãy bôi đen đoạn văn cần xử lý trước.', 'err')
     const full = editor.getText(); const ctx = hadSel ? sel : full.slice(-6000)
     setBusy(true); setRes(null)
-    try { const r = await askAI({ task, prompt: extra || prompt, context: ctx, style: settings.ai_style, lang: settings.ai_lang }); setRes({ text: r.text, hadSel, from, to }); setPrompt('') } catch (e) { toast((e as Error).message, 'err') } finally { setBusy(false) }
+    try { const r = await askAI({ task, prompt: extra || prompt, context: ctx, style: settings.ai_style, lang: settings.ai_lang, lore: lore || undefined }); setRes({ text: r.text, hadSel, from, to }); setPrompt('') } catch (e) { toast((e as Error).message, 'err') } finally { setBusy(false) }
   }
   const toHtml = (t: string) => t.split(/\n{2,}/).map(p => `<p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`).join('')
   return (
