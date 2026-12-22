@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Doc, Project, Session, Goal, Activity, Conversation, Message } from './types'
+import type { Doc, Project, Session, Goal, Activity, Conversation, Message, StoryNote } from './types'
 import { countWords, htmlToText, dayKey } from './utils'
 
 const uid = async () => { const { data } = await supabase.auth.getUser(); if (!data.user) throw new Error('Chưa đăng nhập'); return data.user.id }
@@ -72,7 +72,7 @@ export async function newConversation(title: string) { return ok(await supabase.
 export async function addMessage(cid: string, role: 'user' | 'assistant', content: string) { ok(await supabase.from('ai_messages').insert({ user_id: await uid(), conversation_id: cid, role, content })); await supabase.from('ai_conversations').update({ updated_at: new Date().toISOString() }).eq('id', cid) }
 export const deleteConversation = async (id: string) => { ok(await supabase.from('ai_conversations').delete().eq('id', id)) }
 
-export async function askAI(args: { task: string; prompt?: string; context?: string; history?: { role: string; content: string }[]; style?: string; lang?: string }) {
+export async function askAI(args: { task: string; prompt?: string; context?: string; history?: { role: string; content: string }[]; style?: string; lang?: string; lore?: string }) {
   const { data } = await supabase.auth.getSession()
   const r = await fetch('/.netlify/functions/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify(args) })
   const j = await r.json().catch(() => ({}))
@@ -93,3 +93,51 @@ export async function uploadInlineImage(file: File) {
   return r.signedUrl
 }
 export async function sendFeedback(kind: string, message: string) { ok(await supabase.from('feedback').insert({ user_id: await uid(), kind, message })) }
+
+/* ---------- Ảnh bìa (mặc định c1…c12 hoặc ảnh người dùng "u:<đường dẫn>") ---------- */
+const coverCache = new Map<string, { url: string; exp: number }>()
+export const isCustomCover = (k: string) => k.startsWith('u:')
+export async function coverUrl(key: string): Promise<string> {
+  if (!isCustomCover(key)) return `/img/${key}.jpg`
+  const hit = coverCache.get(key); if (hit && hit.exp > Date.now()) return hit.url
+  const r = ok(await supabase.storage.from('uploads').createSignedUrl(key.slice(2), 3600)) as { signedUrl: string }
+  coverCache.set(key, { url: r.signedUrl, exp: Date.now() + 50 * 60 * 1000 }); return r.signedUrl
+}
+async function resizeToJpeg(file: File, maxW = 1800): Promise<Blob> {
+  const bmp = await createImageBitmap(file)
+  const sc = Math.min(1, maxW / bmp.width); const w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc)
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d'); if (!g) throw new Error('Trình duyệt không xử lý được ảnh.')
+  g.drawImage(bmp, 0, 0, w, h)
+  return await new Promise<Blob>((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Không xử lý được ảnh.')), 'image/jpeg', 0.88))
+}
+export async function uploadCover(file: File) {
+  if (!file.type.startsWith('image/')) throw new Error('Vui lòng chọn file ảnh.')
+  if (file.size > 10e6) throw new Error('Ảnh tối đa 10MB.')
+  const blob = await resizeToJpeg(file)
+  const path = `${await uid()}/covers/${Date.now()}.jpg`
+  ok(await supabase.storage.from('uploads').upload(path, blob, { contentType: 'image/jpeg' }))
+  return `u:${path}`
+}
+export async function listMyCovers(): Promise<string[]> {
+  const id = await uid()
+  const r = ok(await supabase.storage.from('uploads').list(`${id}/covers`, { limit: 40, sortBy: { column: 'created_at', order: 'desc' } })) as { name: string }[]
+  return r.filter(f => f.name && !f.name.startsWith('.')).map(f => `u:${id}/covers/${f.name}`)
+}
+export async function deleteCover(key: string) { ok(await supabase.storage.from('uploads').remove([key.slice(2)])) }
+
+/* ---------- Sổ truyện (nhân vật, địa điểm) ---------- */
+export const listNotes = async (projectId: string) => ok(await supabase.from('story_notes').select('id,project_id,kind,name,age,appearance,personality,relations,description,updated_at').eq('project_id', projectId).order('name')) as StoryNote[]
+export async function saveNote(n: Partial<StoryNote> & { project_id: string; kind: 'character' | 'place'; name: string }) {
+  const f = { project_id: n.project_id, kind: n.kind, name: n.name.trim().slice(0, 80), age: (n.age || '').slice(0, 40), appearance: (n.appearance || '').slice(0, 800), personality: (n.personality || '').slice(0, 800), relations: (n.relations || '').slice(0, 800), description: (n.description || '').slice(0, 1200) }
+  if (n.id) return ok(await supabase.from('story_notes').update(f).eq('id', n.id).select().single()) as StoryNote
+  return ok(await supabase.from('story_notes').insert({ user_id: await uid(), ...f }).select().single()) as StoryNote
+}
+export const deleteNote = async (id: string) => { ok(await supabase.from('story_notes').delete().eq('id', id)) }
+/** Gộp sổ truyện thành văn bản ngắn gọn gửi kèm cho AI */
+export function loreText(notes: StoryNote[]) {
+  const row = (l: string, v: string) => v ? `  ${l}: ${v}\n` : ''
+  const ch = notes.filter(n => n.kind === 'character').map(n => `- ${n.name}\n${row('Tuổi', n.age)}${row('Ngoại hình', n.appearance)}${row('Tính cách', n.personality)}${row('Quan hệ', n.relations)}`).join('')
+  const pl = notes.filter(n => n.kind === 'place').map(n => `- ${n.name}\n${row('Mô tả', n.description)}`).join('')
+  return `${ch ? 'NHÂN VẬT:\n' + ch : ''}${pl ? '\nĐỊA ĐIỂM:\n' + pl : ''}`.slice(0, 6000)
+}

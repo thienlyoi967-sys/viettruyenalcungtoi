@@ -11,7 +11,8 @@ import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
 import { Bold, Italic, Underline as U, Strikethrough, AlignLeft, AlignCenter, AlignRight, List, ListOrdered, Link2, ImageIcon, Code, Undo2, Redo2, Maximize2, Home, FileText, X, Plus, Pencil, Download, Copy, Save, Target, Moon, Lightbulb, BarChart3, Zap, Send, History, Quote, Sparkles, PenLine } from 'lucide-react'
 import { Banner, Empty, Modal, Spinner, useToast } from '../components/ui'
-import { DocModal } from '../components/forms'
+import { DocModal, CoverImg } from '../components/forms'
+import { exportPdf } from '../lib/pdf'
 import { getDoc, listDocs, listProjects, saveContent, snapshot, listVersions, recordSession, updateDoc, uploadInlineImage, askAI, log } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { Doc, Project } from '../lib/types'
@@ -24,7 +25,7 @@ const AI_ACTS = [
 ] as const
 
 export default function EditorPage() {
-  const { id } = useParams(); const nav = useNavigate(); const toast = useToast(); const { settings } = useAuth()
+  const { id } = useParams(); const nav = useNavigate(); const toast = useToast(); const { settings, profile } = useAuth()
   const [doc, setDoc] = useState<Doc | null>(null); const [docs, setDocs] = useState<Doc[] | null>(null); const [projects, setProjects] = useState<Project[]>([])
   const [state, setState] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved'); const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [focus, setFocus] = useState(settings.focus_default); const [info, setInfo] = useState(false); const [versions, setVersions] = useState<null | Awaited<ReturnType<typeof listVersions>>>(null)
@@ -92,7 +93,7 @@ export default function EditorPage() {
     if (k === 'txt') download(`${name}.txt`, `${doc.title}\n\n${htmlToText(html)}`, 'text/plain;charset=utf-8')
     if (k === 'html') download(`${name}.html`, `<!doctype html><meta charset="utf-8"><title>${doc.title.replace(/</g, '&lt;')}</title><body style="max-width:760px;margin:40px auto;font:18px/1.7 serif">${html}`, 'text/html')
     if (k === 'md') download(`${name}.md`, `# ${doc.title}\n\n` + html.replace(/<h1>(.*?)<\/h1>/g, '# $1\n\n').replace(/<h2>(.*?)<\/h2>/g, '## $1\n\n').replace(/<h3>(.*?)<\/h3>/g, '### $1\n\n').replace(/<strong>(.*?)<\/strong>/g, '**$1**').replace(/<em>(.*?)<\/em>/g, '*$1*').replace(/<li>(.*?)<\/li>/g, '- $1\n').replace(/<\/p>/g, '\n\n').replace(/<[^>]+>/g, ''), 'text/markdown')
-    if (k === 'pdf') setTimeout(() => print(), 50) // hộp thoại in → "Lưu thành PDF"
+    if (k === 'pdf') exportPdf(doc, html, profile?.display_name || '').catch(e => toast((e as Error).message, 'err'))
     log('export', `Xuất “${doc.title}” (${k.toUpperCase()})`).catch(() => {})
   }
   const copy = async () => { try { await navigator.clipboard.writeText(editor.getText()); toast('Đã sao chép nội dung.') } catch { toast('Trình duyệt không cho phép sao chép.', 'err') } }
@@ -111,7 +112,7 @@ export default function EditorPage() {
         <span className="grid h-11 w-11 place-items-center rounded-xl bg-neon-500/20 text-neon-300"><FileText size={22} /></span>
         <div className="min-w-0"><div className="flex items-center gap-2"><input value={title} onChange={e => setTitle(e.target.value)} onBlur={rename} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} maxLength={120} aria-label="Tiêu đề" className="min-w-[160px] bg-transparent text-xl font-bold outline-none" style={{ width: `${Math.max(12, title.length + 2)}ch`, maxWidth: '60vw' }} /><button onClick={() => setInfo(true)} aria-label="Sửa thông tin tác phẩm" className="muted"><Pencil size={15} /></button></div><span className={cx('text-[12px]', state === 'error' ? 'text-rose-300' : 'muted')} aria-live="polite">{stText}</span></div>
         <span className="flex-1" />
-        <div className="relative"><button className="btn" onClick={() => setExp(e => !e)} aria-haspopup="menu" aria-expanded={exp}><Download size={17} />Xuất file</button>{exp && <div role="menu" className="absolute right-0 top-12 z-20 w-44 rounded-xl border p-1 shadow-glow" style={{ background: 'var(--solid)', borderColor: 'var(--line)' }}>{([['txt', 'Văn bản (.txt)'], ['md', 'Markdown (.md)'], ['html', 'Trang web (.html)'], ['pdf', 'PDF (in)']] as const).map(([k, v]) => <button role="menuitem" key={k} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-white/10" onClick={() => exportAs(k)}>{v}</button>)}</div>}</div>
+        <div className="relative"><button className="btn" onClick={() => setExp(e => !e)} aria-haspopup="menu" aria-expanded={exp}><Download size={17} />Xuất file</button>{exp && <div role="menu" className="absolute right-0 top-12 z-20 w-44 rounded-xl border p-1 shadow-glow" style={{ background: 'var(--solid)', borderColor: 'var(--line)' }}>{([['txt', 'Văn bản (.txt)'], ['md', 'Markdown (.md)'], ['html', 'Trang web (.html)'], ['pdf', 'PDF (có ảnh bìa)']] as const).map(([k, v]) => <button role="menuitem" key={k} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-white/10" onClick={() => exportAs(k)}>{v}</button>)}</div>}</div>
         <button className="btn" onClick={copy}><Copy size={17} />Sao chép</button>
         <button className="btn" onClick={async () => { setVersions(await listVersions(doc.id)) }}><History size={17} />Phiên bản</button>
         <button className="btn btn-pri" onClick={() => save(true)}><Save size={17} />Lưu</button>
@@ -133,7 +134,7 @@ export default function EditorPage() {
         <section className="flex min-w-0 flex-col">
           <Toolbar editor={editor} onImage={insertImage} onLink={setLink} onFocus={() => setFocus(f => !f)} />
           <div className="paper relative flex-1 overflow-auto rounded-b-2xl border p-6" style={{ borderColor: 'var(--line)', fontFamily: settings.editor_font }}>
-            <div className="relative mb-5 aspect-[3.3/1] overflow-hidden rounded-xl"><img src={`/img/${doc.cover_key}.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-r from-ink-950/70 to-transparent" /><div className="absolute bottom-[14%] left-[6%] right-[6%] font-script text-[clamp(26px,4vw,46px)] leading-none text-white" style={{ textShadow: '0 3px 18px rgba(0,0,0,.7)' }}>{doc.title}</div></div>
+            <div className="relative mb-5 aspect-[3.3/1] overflow-hidden rounded-xl"><CoverImg k={doc.cover_key} className="absolute inset-0 h-full w-full object-cover" /><button className="btn btn-sm no-print absolute right-3 top-3 z-10" onClick={() => setInfo(true)}><ImageIcon size={14} />Đổi ảnh bìa</button><div className="absolute inset-0 bg-gradient-to-r from-ink-950/70 to-transparent" /><div className="absolute bottom-[14%] left-[6%] right-[6%] font-script text-[clamp(26px,4vw,46px)] leading-none text-white" style={{ textShadow: '0 3px 18px rgba(0,0,0,.7)' }}>{doc.title}</div></div>
             <EditorContent editor={editor} />
           </div>
           <div className="no-print muted flex flex-wrap items-center gap-4 px-2 pt-2 text-[12.5px]"><span>Rich text</span>{settings.word_count && <><span>{words.toLocaleString('vi-VN')} từ</span><span>{Math.max(1, Math.round(words / 200))} phút đọc</span></>}<span className="ml-auto text-emerald-400">Phím tắt: Ctrl + S để lưu ✓</span></div>
@@ -175,7 +176,7 @@ function Toolbar({ editor, onImage, onLink, onFocus }: { editor: Editor; onImage
 }
 
 function AIPanel({ editor, doc, onSnapshot }: { editor: Editor; doc: Doc; onSnapshot: () => Promise<void> }) {
-  const { settings } = useAuth(); const toast = useToast()
+  const { settings, profile } = useAuth(); const toast = useToast()
   const [busy, setBusy] = useState(false); const [res, setRes] = useState<{ text: string; hadSel: boolean; from: number; to: number } | null>(null); const [prompt, setPrompt] = useState('')
   async function run(task: string, needSel = false, extra = '') {
     const { from, to } = editor.state.selection; const sel = editor.state.doc.textBetween(from, to, '\n'); const hadSel = !!sel.trim()

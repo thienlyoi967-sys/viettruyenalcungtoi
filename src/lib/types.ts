@@ -11,6 +11,10 @@ export interface Project {
   id: string; user_id: string; title: string; description: string; genre: DocType; status: ProjStatus
   goal_words: number; cover_key: string; created_at: string; updated_at: string
 }
+export interface StoryNote {
+  id: string; project_id: string; kind: 'character' | 'place'; name: string; age: string
+  appearance: string; personality: string; relations: string; description: string; updated_at: string
+}
 export interface Session { id: string; document_id: string | null; day: string; words_added: number; seconds: number }
 export interface Goal { id: string; text: string; done: boolean }
 export interface Activity { id: string; kind: string; text: string; created_at: string }

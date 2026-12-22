@@ -6,7 +6,7 @@ import { listDocs, sessionsSince, wordsByDay } from '../lib/api'
 import { TYPE_LABEL, STATUS_LABEL, type Doc, type Session } from '../lib/types'
 import { fmtN, fmtDate, cx } from '../lib/utils'
 import { Spinner } from '../components/ui'
-import { statusColor } from '../components/forms'
+import { statusColor, CoverImg } from '../components/forms'
 import { LineChart } from '../components/charts'
 
 const CHIPS = [['Phát triển ý tưởng', 'idea'], ['Viết tiếp đoạn', 'continue'], ['Sửa lỗi chính tả', 'fix'], ['Gợi ý cốt truyện', 'plot'], ['Phân tích văn bản', 'analyze'], ['Cải thiện diễn đạt', 'improve']]
@@ -41,7 +41,7 @@ export default function HomePage() {
 
       <div className="grid gap-3 xl:grid-cols-[1.15fr_1fr_.95fr]">
         <section className="card"><div className="mb-3 flex items-center"><h3 className="flex flex-1 items-center gap-2 font-bold"><Star size={18} className="text-amber-300" />Tác phẩm gần đây</h3><button className="text-[13px] text-sky-300" onClick={() => nav('/thu-vien')}>Xem tất cả →</button></div>
-          {docs.length ? docs.slice(0, 3).map(d => <button key={d.id} onClick={() => nav(`/soan-thao/${d.id}`)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/5"><img src={`/img/${d.cover_key}.jpg`} alt="" className="h-12 w-[72px] flex-none rounded-lg object-cover" /><span className="min-w-0 flex-1"><b className="block truncate">{d.title}</b><span className="muted text-[12px]">{TYPE_LABEL[d.type]} • Cập nhật: {fmtDate(d.updated_at)}</span></span><span className={cx('badge', statusColor(d.status))}>{STATUS_LABEL[d.status]}</span></button>)
+          {docs.length ? docs.slice(0, 3).map(d => <button key={d.id} onClick={() => nav(`/soan-thao/${d.id}`)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/5"><CoverImg k={d.cover_key} className="h-12 w-[72px] flex-none rounded-lg object-cover" /><span className="min-w-0 flex-1"><b className="block truncate">{d.title}</b><span className="muted text-[12px]">{TYPE_LABEL[d.type]} • Cập nhật: {fmtDate(d.updated_at)}</span></span><span className={cx('badge', statusColor(d.status))}>{STATUS_LABEL[d.status]}</span></button>)
             : <p className="muted py-6 text-center text-[13px]">Chưa có tác phẩm. <button className="text-sky-300" onClick={() => nav('/soan-thao')}>Tạo tác phẩm đầu tiên</button></p>}</section>
         <section className="card"><div className="mb-2 flex items-center"><h3 className="flex flex-1 items-center gap-2 font-bold"><BarChart3 size={18} className="text-neon-300" />Thống kê của bạn</h3><select className="inp !w-auto !min-h-[30px] !py-0 text-[12px]" value={range} onChange={e => setRange(+e.target.value)} aria-label="Khoảng thời gian"><option value={7}>Tuần này</option><option value={30}>Tháng này</option></select></div>
           <div className="grid grid-cols-3 text-center"><div><Feather className="mx-auto text-sky-300" /><b className="block text-2xl">{docs.length}</b><span className="muted text-[12px]">Tác phẩm</span></div><div><FileText className="mx-auto text-sky-300" /><b className="block text-2xl">{fmtN(total)}</b><span className="muted text-[12px]">Từ đã viết</span></div><div><Trophy className="mx-auto text-amber-300" /><b className="block text-2xl">{prog}%</b><span className="muted text-[12px]">Tiến độ mục tiêu</span></div></div>

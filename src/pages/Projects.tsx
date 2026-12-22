@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FolderOpen, Plus, FileText, Clock, Pencil, Trash2, Star, CheckCircle2, PenLine } from 'lucide-react'
 import { Banner, Confirm, Empty, Spinner, useToast } from '../components/ui'
-import { ProjectModal, statusColor } from '../components/forms'
+import { ProjectModal, statusColor, CoverImg } from '../components/forms'
 import { listDocs, listProjects, deleteProject, createDoc } from '../lib/api'
 import { PROJ_LABEL, TYPE_LABEL, type Doc, type Project } from '../lib/types'
 import { fmtN, fmtDate, cx } from '../lib/utils'
@@ -41,7 +41,7 @@ export default function ProjectsPage() {
           <div className="mb-3 flex flex-wrap gap-2">{[['all', `Tất Cả (${projects.length})`], ['writing', `Đang Sáng Tác (${cnt('writing')})`], ['done', `Đã Hoàn Thành (${cnt('done')})`], ['archived', `Lưu Trữ (${cnt('archived')})`]].map(([k, v]) => <button key={k} className={cx('chip', tab === k && 'chip-on')} onClick={() => setTab(k)}>{v}</button>)}</div>
           {list.length ? <div className="grid gap-3.5 sm:grid-cols-2 2xl:grid-cols-3">{list.map(p => (
             <div key={p.id} role="button" tabIndex={0} onClick={() => setSel(p.id)} onKeyDown={e => e.key === 'Enter' && setSel(p.id)} className={cx('overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5', sel === p.id && 'ring-2 ring-sky-400')} style={{ borderColor: 'var(--line)', background: 'var(--panel)' }}>
-              <div className="relative h-28"><img src={`/img/${p.cover_key}.jpg`} alt="" className="h-full w-full object-cover" /><span className={cx('badge absolute right-2.5 top-2.5', statusColor(p.status))}>{PROJ_LABEL[p.status]}</span></div>
+              <div className="relative h-28"><CoverImg k={p.cover_key} className="h-full w-full object-cover" /><span className={cx('badge absolute right-2.5 top-2.5', statusColor(p.status))}>{PROJ_LABEL[p.status]}</span></div>
               <div className="space-y-1 p-3"><b className="block truncate">{p.title}</b><p className="muted line-clamp-2 min-h-[2.6em] text-[12.5px]">{p.description || TYPE_LABEL[p.genre]}</p>
                 {p.goal_words > 0 && <div className="h-1.5 overflow-hidden rounded bg-white/10"><i className="block h-full bg-neon-500" style={{ width: `${Math.min(100, words(p.id) / p.goal_words * 100)}%` }} /></div>}
                 <div className="muted flex gap-3 pt-1 text-[12px]"><span className="inline-flex items-center gap-1"><FileText size={13} />{fmtN(words(p.id))} từ</span><span className="inline-flex items-center gap-1"><Clock size={13} />{fmtDate(p.updated_at)}</span></div></div>
@@ -49,7 +49,7 @@ export default function ProjectsPage() {
         </section>
         <aside className="card space-y-3 self-start">
           {cur ? (<>
-            <img src={`/img/${cur.cover_key}.jpg`} alt="" className="h-32 w-full rounded-xl object-cover" />
+            <CoverImg k={cur.cover_key} className="h-32 w-full rounded-xl object-cover" />
             <div><b className="block text-[16px]">{cur.title}</b><span className="muted text-[12.5px]">{TYPE_LABEL[cur.genre]}</span></div>
             <p className="muted text-[12.5px]">{cur.description || 'Chưa có mô tả.'}</p>
             <dl className="space-y-1.5 text-[13px]">{[['Trạng thái', PROJ_LABEL[cur.status]], ['Số từ', words(cur.id).toLocaleString('vi-VN')], ['Cập nhật', fmtDate(cur.updated_at)], ['Số tác phẩm', String(curDocs.length)]].map(([a, b]) => <div key={a} className="flex justify-between"><dt className="muted">{a}</dt><dd className="font-semibold">{b}</dd></div>)}</dl>
@@ -61,6 +61,7 @@ export default function ProjectsPage() {
         </aside>
       </div>
       {modal && <ProjectModal project={modal.p} onClose={() => setModal(null)} onSaved={p => { setSel(p.id); load() }} />}
+      {book && <StoryBook project={book} onClose={() => setBook(null)} />}
       {del && <Confirm danger text={`Xóa dự án “${del.title}”? Các tác phẩm trong dự án vẫn được giữ lại.`} onNo={() => setDel(null)} onYes={async () => { try { await deleteProject(del.id, del.title); setDel(null); setSel(''); load() } catch (e) { toast((e as Error).message, 'err') } }} />}
     </div>
   )
