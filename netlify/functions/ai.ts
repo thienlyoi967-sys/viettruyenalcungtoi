@@ -32,8 +32,10 @@ const json = (status: number, body: unknown) => ({
 export const handler: Handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' })
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY } = process.env
-  const missing = [!SUPABASE_URL && 'SUPABASE_URL', !SUPABASE_SERVICE_ROLE_KEY && 'SUPABASE_SERVICE_ROLE_KEY', !GEMINI_API_KEY && !ANTHROPIC_API_KEY && 'GEMINI_API_KEY'].filter(Boolean)
-  if (missing.length) return json(500, { error: `Máy chủ chưa cấu hình AI. Thiếu biến: ${missing.join(', ')}` })
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || (!GEMINI_API_KEY && !ANTHROPIC_API_KEY)) {
+    const missing = [!SUPABASE_URL && 'SUPABASE_URL', !SUPABASE_SERVICE_ROLE_KEY && 'SUPABASE_SERVICE_ROLE_KEY', !GEMINI_API_KEY && !ANTHROPIC_API_KEY && 'GEMINI_API_KEY'].filter(Boolean)
+    return json(500, { error: `Máy chủ chưa cấu hình AI. Thiếu biến: ${missing.join(', ')}` })
+  }
 
   // 1) Xác thực người dùng bằng JWT của Supabase
   const token = (event.headers.authorization || event.headers.Authorization || '').replace(/^Bearer\s+/i, '')
