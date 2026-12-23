@@ -76,7 +76,18 @@ export const handler: Handler = async (event) => {
       body: JSON.stringify({ model: process.env.AI_MODEL || 'claude-sonnet-4-5', max_tokens: task === 'ti' ? 2000 : 1500, system, messages: [...history, { role: 'user', content: userMsg }] })
     })
   } catch { return json(502, { error: 'Không kết nối được dịch vụ AI.' }) }
-  if (!r.ok) return json(502, { error: r.status === 429 ? 'Dịch vụ AI đang quá tải, thử lại sau.' : 'Dịch vụ AI gặp lỗi.' })
+  if (!r.ok) {
+    const e = (await r.json().catch(() => ({}))) as { error?: { type?: string; message?: string } }
+    console.error('AI upstream error', r.status, e.error?.type, e.error?.message) // xem trong Netlify → Logs → Functions
+    const msg = (e.error?.message || '').toLowerCase()
+    const why = r.status === 401 || r.status === 403 ? 'Khóa ANTHROPIC_API_KEY không hợp lệ hoặc không có quyền. Kiểm tra lại khóa trên Netlify.'
+      : r.status === 404 ? 'Tên model trong AI_MODEL không tồn tại. Đổi AI_MODEL sang model có trên tài khoản của bạn.'
+      : r.status === 400 && msg.includes('credit') ? 'Tài khoản Anthropic đã hết số dư. Hãy nạp thêm tại console.anthropic.com.'
+      : r.status === 429 ? 'Dịch vụ AI đang quá tải, thử lại sau.'
+      : r.status === 529 ? 'Dịch vụ AI đang bận, thử lại sau ít phút.'
+      : 'Dịch vụ AI gặp lỗi.'
+    return json(502, { error: `${why} (mã ${r.status})` })
+  }
   const data = (await r.json()) as { content?: { type: string; text?: string }[] }
   const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim()
   if (!text) return json(502, { error: 'AI không trả về nội dung.' })
