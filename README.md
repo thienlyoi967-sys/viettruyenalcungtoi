@@ -41,4 +41,4 @@ public/img                   ảnh giao diện (bìa, banner, logo…)
 - Chạy thử toàn bộ và sửa lỗi phát sinh; thêm kiểm thử.
 - Xuất DOCX (cần thêm thư viện `docx`); hiện có TXT, MD, HTML và PDF qua hộp thoại in.
 - Xóa tài khoản và dọn dữ liệu cần thao tác từ Supabase (cần service-role).
-- Đổi `AI_MODEL`/nhà cung cấp AI trong `ai.ts` nếu muốn dùng mô hình khác.
+- Đổi `AI_MODEL`/nhà cung cấp AI trong `ai.ts` nếu muốn dùng mô hình khác..
