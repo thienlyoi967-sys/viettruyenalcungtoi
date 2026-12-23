@@ -72,12 +72,19 @@ export async function newConversation(title: string) { return ok(await supabase.
 export async function addMessage(cid: string, role: 'user' | 'assistant', content: string) { ok(await supabase.from('ai_messages').insert({ user_id: await uid(), conversation_id: cid, role, content })); await supabase.from('ai_conversations').update({ updated_at: new Date().toISOString() }).eq('id', cid) }
 export const deleteConversation = async (id: string) => { ok(await supabase.from('ai_conversations').delete().eq('id', id)) }
 
-export async function askAI(args: { task: string; prompt?: string; context?: string; history?: { role: string; content: string }[]; style?: string; lang?: string; lore?: string }) {
+export async function askAI(args: { task: string; prompt?: string; context?: string; history?: { role: string; content: string }[]; style?: string; lang?: string; lore?: string; mode?: string }, timeoutMs = 60000) {
   const { data } = await supabase.auth.getSession()
-  const r = await fetch('/.netlify/functions/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify(args) })
-  const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error || 'AI gặp lỗi, thử lại sau.')
-  return j as { text: string; remaining: number | null }
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs)
+  try {
+    const r = await fetch('/.netlify/functions/ai', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify(args) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.error || 'AI gặp lỗi, thử lại sau.')
+    return j as { text: string; remaining: number | null }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new Error('Phản hồi quá lâu, bạn thử lại nhé.')
+    if (e instanceof TypeError) throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.')
+    throw e
+  } finally { clearTimeout(timer) }
 }
 
 /* ---------- Tệp ---------- */
@@ -141,3 +148,12 @@ export function loreText(notes: StoryNote[]) {
   const pl = notes.filter(n => n.kind === 'place').map(n => `- ${n.name}\n${row('Mô tả', n.description)}`).join('')
   return `${ch ? 'NHÂN VẬT:\n' + ch : ''}${pl ? '\nĐỊA ĐIỂM:\n' + pl : ''}`.slice(0, 6000)
 }
+
+/* ---------- Tí: lịch sử trò chuyện theo tác phẩm ---------- */
+export type TiMode = 'gentle' | 'editor' | 'expert'
+export interface TiMsg { id: string; role: 'user' | 'assistant'; content: string; ref_text: string; mode: TiMode; created_at: string }
+export const listTi = async (docId: string) => (ok(await supabase.from('ti_messages').select('id,role,content,ref_text,mode,created_at').eq('document_id', docId).order('created_at', { ascending: false }).limit(60)) as TiMsg[]).reverse()
+export async function addTi(docId: string, m: { role: 'user' | 'assistant'; content: string; ref_text?: string; mode: TiMode }) {
+  return ok(await supabase.from('ti_messages').insert({ user_id: await uid(), document_id: docId, role: m.role, content: m.content.slice(0, 12000), ref_text: (m.ref_text || '').slice(0, 6000), mode: m.mode }).select('id,role,content,ref_text,mode,created_at').single()) as TiMsg
+}
+export const clearTi = async (docId: string) => { ok(await supabase.from('ti_messages').delete().eq('document_id', docId)) }

@@ -37,3 +37,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .print-only { display: none; }
 ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: rgba(140, 125, 255, .3); border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Tí: nút nổi và cửa sổ chat ---------- */
+.ti-fab { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 5px 16px 5px 5px; border-radius: 999px; border: 1px solid rgba(124, 77, 255, .6); background: linear-gradient(135deg, #2a3aa8, #5b3fd8); color: #fff; font-weight: 700; box-shadow: 0 8px 28px rgba(60, 60, 200, .5); cursor: pointer; animation: tiFloat 3.2s ease-in-out infinite; }
+.ti-fab:hover { filter: brightness(1.12); }
+.ti-fab-av { position: relative; width: 48px; height: 48px; flex: none; border-radius: 50%; background: #dfe9ff; }
+.ti-fab-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.ti-fab-av::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(255, 211, 106, .85); animation: tiPulse 2.4s ease-out infinite; }
+@keyframes tiFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes tiPulse { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+.ti-panel { position: fixed; right: 16px; bottom: 16px; z-index: 70; display: flex; flex-direction: column; width: 400px; max-width: calc(100vw - 24px); height: min(680px, calc(100vh - 32px)); overflow: hidden; border-radius: 20px; border: 1px solid var(--line); background: var(--solid); box-shadow: 0 16px 60px rgba(0, 0, 0, .55), 0 0 24px rgba(124, 77, 255, .3); animation: tiPop .2s ease-out; }
+@keyframes tiPop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+.ti-dots i { font-style: normal; animation: tiDot 1.2s infinite; }
+.ti-dots i:nth-child(2) { animation-delay: .2s; } .ti-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes tiDot { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+@media (max-width: 640px) {
+  .ti-fab { right: 10px; bottom: 10px; padding: 4px 12px 4px 4px; } .ti-fab-av { width: 40px; height: 40px; }
+  .ti-panel { right: 8px; left: 8px; bottom: 8px; width: auto; max-width: none; height: min(86vh, 680px); }
+}

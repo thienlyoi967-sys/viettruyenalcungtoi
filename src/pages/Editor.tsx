@@ -14,6 +14,7 @@ import { Banner, Empty, Modal, Spinner, useToast } from '../components/ui'
 import { DocModal, CoverImg } from '../components/forms'
 import { exportPdf } from '../lib/pdf'
 import { StoryBook } from '../components/StoryBook'
+import { TiChat } from '../components/TiChat'
 import { getDoc, listDocs, listProjects, saveContent, snapshot, listVersions, recordSession, updateDoc, uploadInlineImage, askAI, log, listNotes, loreText } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { Doc, Project, StoryNote } from '../lib/types'
@@ -104,7 +105,7 @@ export default function EditorPage() {
   const stText = { saved: savedAt ? `Đã lưu tự động: ${savedAt.toLocaleTimeString('vi-VN')}` : 'Đã lưu', saving: 'Đang lưu…', dirty: 'Có thay đổi chưa lưu', error: 'Lỗi lưu – nhấn Ctrl+S để thử lại' }[state]
 
   return (
-    <div className="relative pb-2">
+    <div className="relative pb-24">
       <Banner img="b-ed2" title="" sub="" />
       <style>{`.top-banner{height:112px !important}.top-banner h1,.top-banner p{display:none}`}</style>
       <div className="no-print -mt-12 relative z-10 flex items-end gap-2">
@@ -154,6 +155,7 @@ export default function EditorPage() {
       </div>
 
       {book && pid && <StoryBook project={{ id: pid, title: projects.find(p => p.id === pid)?.title || 'Dự án' }} onClose={() => setBook(false)} onInsert={n => { editor.chain().focus().insertContent(n).run() }} />}
+      <TiChat editor={editor} doc={doc} lore={useLore && notes.length ? loreText(notes) : ''} onSnapshot={async () => { await save(true); await snapshot({ id: doc.id, content: editor.getHTML(), word_count: words }, 'Trước khi Tí chỉnh sửa') }} />
       {info && <DocModal doc={doc} projects={projects} onClose={() => setInfo(false)} onSaved={d => { setDoc(d); docRef.current = d; setTitle(d.title) }} />}
       {versions && (
         <Modal title="Phiên bản đã lưu" onClose={() => setVersions(null)} wide>

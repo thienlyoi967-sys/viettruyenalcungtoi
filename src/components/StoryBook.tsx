@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, UserRound, MapPin, CornerDownLeft } from 'lucide-react'
+import { Plus, Pencil, Trash2, User, MapPin, CornerDownLeft } from 'lucide-react'
 import { Modal, Spinner, useToast } from './ui'
 import { listNotes, saveNote, deleteNote } from '../lib/api'
 import type { StoryNote } from '../lib/types'
@@ -40,7 +40,7 @@ export function StoryBook({ project, onClose, onInsert }: { project: { id: strin
   return (
     <Modal title={`Sổ truyện · ${project.title}`} onClose={onClose} wide>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button className={cx('chip', kind === 'character' && 'chip-on')} onClick={() => { setKind('character'); setEdit(null) }}><UserRound size={14} className="mr-1 inline" />Nhân vật ({nCh})</button>
+        <button className={cx('chip', kind === 'character' && 'chip-on')} onClick={() => { setKind('character'); setEdit(null) }}><User size={14} className="mr-1 inline" />Nhân vật ({nCh})</button>
         <button className={cx('chip', kind === 'place' && 'chip-on')} onClick={() => { setKind('place'); setEdit(null) }}><MapPin size={14} className="mr-1 inline" />Địa điểm ({nPl})</button>
         {!edit && <button className="btn btn-pri btn-sm ml-auto" onClick={() => setEdit({ ...EMPTY })}><Plus size={15} />{kind === 'character' ? 'Thêm nhân vật' : 'Thêm địa điểm'}</button>}
       </div>
